@@ -1,3 +1,4 @@
+
 name: Provider Service CI
 
 on:
@@ -15,6 +16,26 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: provider_db
+          POSTGRES_USER: fixforward
+          POSTGRES_PASSWORD: change_me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward -d provider_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/provider_db
+      DB_USERNAME: fixforward
+      DB_PASSWORD: change_me
 
     steps:
       - name: Checkout repository
