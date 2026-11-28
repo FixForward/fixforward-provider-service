@@ -66,6 +66,28 @@ public class Provider {
 
     protected Provider() {
     }
+	
+public Provider(
+        String businessName,
+        String ownerName,
+        String email,
+        String phone,
+        String description,
+        String addressLine,
+        String city,
+        String state,
+        String postalCode) {
+
+    this.businessName = businessName;
+    this.ownerName = ownerName;
+    this.email = email;
+    this.phone = phone;
+    this.description = description;
+    this.addressLine = addressLine;
+    this.city = city;
+    this.state = state;
+    this.postalCode = postalCode;
+}
 
     @PrePersist
     protected void onCreate() {
