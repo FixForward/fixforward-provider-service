@@ -49,7 +49,20 @@ public class Technician {
     private Instant updatedAt;
 
     protected Technician() {
-    }
+}
+
+public Technician(
+        Provider provider,
+        String firstName,
+        String lastName,
+        String email,
+        String phone) {
+    this.provider = provider;
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.email = email;
+    this.phone = phone;
+}
 
     @PrePersist
     protected void onCreate() {
