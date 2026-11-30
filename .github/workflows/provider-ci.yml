@@ -1,5 +1,7 @@
 name: Provider Service CI
 
+env:
+  FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 on:
   push:
     branches:
