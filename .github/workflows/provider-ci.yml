@@ -1,7 +1,5 @@
-name: Provider Service CI
+﻿name: Provider Service CI
 
-env:
-  FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 on:
   push:
     branches:
@@ -28,4 +26,6 @@ jobs:
           cache: maven
 
       - name: Run Provider tests
+        env:
+          FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         run: mvn -B test
