@@ -10,10 +10,12 @@ import com.fixforward.provider.service.TechnicianAvailabilityService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 import java.util.UUID;
 
+@PreAuthorize("@providerAuthorization.isOwner(#p0)")
 @RestController
 @RequestMapping("/api/providers/{providerId}/technicians/{technicianId}/availability")
 public class TechnicianAvailabilityController {

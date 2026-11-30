@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ public class ProviderVerificationController {
         this.providerVerificationService = providerVerificationService;
     }
 
+    @PreAuthorize("@providerAuthorization.isOwner(#p0)")
     @GetMapping
     public ResponseEntity<ProviderVerificationStatusResponse>
     getVerificationStatus(@PathVariable UUID providerId) {
@@ -33,6 +35,7 @@ public class ProviderVerificationController {
                 providerVerificationService.getVerificationStatus(providerId));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping
     public ResponseEntity<ProviderVerificationStatusResponse>
     updateVerificationStatus(

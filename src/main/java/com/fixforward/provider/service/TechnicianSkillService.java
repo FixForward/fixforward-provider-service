@@ -79,7 +79,7 @@ public class TechnicianSkillService {
 
         TechnicianSkill skill = technicianSkillRepository
                 .findByIdAndTechnician_Id(skillId, technicianId)
-                .orElseThrow(() -> new RuntimeException("Skill not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Skill not found"));
 
         String skillName = request.getSkillName().trim();
 
@@ -108,7 +108,7 @@ public class TechnicianSkillService {
 
         TechnicianSkill skill = technicianSkillRepository
                 .findByIdAndTechnician_Id(skillId, technicianId)
-                .orElseThrow(() -> new RuntimeException("Skill not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Skill not found"));
 
         technicianSkillRepository.delete(skill);
     }
@@ -119,7 +119,7 @@ public class TechnicianSkillService {
 
         return technicianRepository
                 .findByIdAndProvider_Id(technicianId, providerId)
-                .orElseThrow(() -> new RuntimeException("Technician not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
     }
 
     private TechnicianSkillResponse mapToResponse(

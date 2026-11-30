@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.UUID;
 
@@ -29,6 +30,7 @@ public class ProviderRegistrationController {
         this.providerRegistrationService = providerRegistrationService;
     }
 
+    @PreAuthorize("@providerAuthorization.canRegisterProvider(#p0.email)")
     @PostMapping
     public ResponseEntity<Provider> registerProvider(
             @Valid @RequestBody ProviderRegistrationRequest request) {
@@ -49,6 +51,7 @@ public class ProviderRegistrationController {
         return ResponseEntity.ok(profile);
     }
 
+    @PreAuthorize("@providerAuthorization.isOwner(#p0)")
     @PutMapping("/{id}")
     public ResponseEntity<ProviderProfileResponse> updateProviderProfile(
             @PathVariable UUID id,

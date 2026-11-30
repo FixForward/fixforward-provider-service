@@ -7,8 +7,10 @@ import com.fixforward.provider.dto.TechnicianResponse;
 import com.fixforward.provider.dto.TechnicianUpdateRequest;
 import com.fixforward.provider.repository.ProviderRepository;
 import com.fixforward.provider.repository.TechnicianRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +34,7 @@ public class TechnicianService {
             TechnicianCreateRequest request) {
 
         Provider provider = providerRepository.findById(providerId)
-                .orElseThrow(() -> new RuntimeException("Provider not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Provider not found"));
 
         Technician technician = new Technician(
         provider,
@@ -51,7 +53,7 @@ public class TechnicianService {
     public List<TechnicianResponse> getTechniciansByProvider(UUID providerId) {
 
         if (!providerRepository.existsById(providerId)) {
-            throw new RuntimeException("Provider not found");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Provider not found");
         }
 
         return technicianRepository.findAllByProvider_Id(providerId)
@@ -65,7 +67,7 @@ public class TechnicianService {
 
         Technician technician = technicianRepository
                 .findByIdAndProvider_Id(technicianId, providerId)
-                .orElseThrow(() -> new RuntimeException("Technician not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
 
         return mapToResponse(technician);
     }
@@ -78,7 +80,7 @@ public class TechnicianService {
 
         Technician technician = technicianRepository
                 .findByIdAndProvider_Id(technicianId, providerId)
-                .orElseThrow(() -> new RuntimeException("Technician not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
 
         technician.setFirstName(request.getFirstName());
         technician.setLastName(request.getLastName());
@@ -98,7 +100,7 @@ public class TechnicianService {
 
         Technician technician = technicianRepository
                 .findByIdAndProvider_Id(technicianId, providerId)
-                .orElseThrow(() -> new RuntimeException("Technician not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
 
         technician.setActive(active);
 
