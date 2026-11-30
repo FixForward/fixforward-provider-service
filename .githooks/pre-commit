@@ -1,0 +1,15 @@
+#!/bin/sh
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass \
+    -File "$REPO_ROOT/scripts/check-java-bom.ps1"
+
+RESULT=$?
+
+if [ $RESULT -ne 0 ]; then
+    echo "Commit blocked: Java BOM check failed."
+    exit 1
+fi
+
+exit 0

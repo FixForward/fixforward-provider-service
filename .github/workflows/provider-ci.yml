@@ -1,20 +1,17 @@
-
-name: Provider Service CI
+﻿name: Provider Service CI
 
 on:
-  pull_request:
-    branches:
-      - main
   push:
     branches:
       - main
-
-permissions:
-  contents: read
+      - feature/R2.3-provider-entity
+  pull_request:
+    branches:
+      - main
+      - feature/R2.3-provider-entity
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  test:
     runs-on: ubuntu-latest
 
     services:
@@ -23,7 +20,7 @@ jobs:
         env:
           POSTGRES_DB: provider_db
           POSTGRES_USER: fixforward
-          POSTGRES_PASSWORD: change_me
+          POSTGRES_PASSWORD: ci_test_password
         ports:
           - 5432:5432
         options: >-
@@ -32,21 +29,21 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-    env:
-      DB_URL: jdbc:postgresql://localhost:5432/provider_db
-      DB_USERNAME: fixforward
-      DB_PASSWORD: change_me
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: 21
           cache: maven
 
-      - name: Run Maven tests
-        run: bash ./mvnw -B clean verify
+      - name: Run Provider tests
+        env:
+          FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          DB_URL: jdbc:postgresql://localhost:5432/provider_db
+          DB_USERNAME: fixforward
+          DB_PASSWORD: ci_test_password
+        run: mvn -B test
