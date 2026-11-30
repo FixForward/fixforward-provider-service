@@ -1,0 +1,239 @@
+{
+    "item":  [
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/actuator/health",
+                                     "header":  [
+
+                                                ]
+                                 },
+                     "name":  "Health - Provider",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Health returns 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                   "pm.test(\u0027Health status is UP\u0027, function () { pm.expect(pm.response.text()).to.include(\u0027UP\u0027); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers",
+                                     "header":  [
+
+                                                ]
+                                 },
+                     "name":  "Providers - Unauthorized",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Unauthorized without token\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "url":  "{{baseUrl}}/api/providers",
+                                     "method":  "POST",
+                                     "body":  {
+                                                  "raw":  "{}",
+                                                  "mode":  "raw"
+                                              },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Provider Registration - Unauthorized",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Unauthorized without token\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/service-areas",
+                                     "header":  [
+
+                                                ]
+                                 },
+                     "name":  "Service Areas - Unauthorized",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Unauthorized without token\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/verification",
+                                     "header":  [
+
+                                                ]
+                                 },
+                     "name":  "Verification - Unauthorized",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Unauthorized without token\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/technicians",
+                                     "header":  [
+
+                                                ]
+                                 },
+                     "name":  "Technicians - Unauthorized",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Unauthorized without token\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer invalid.test.token"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Providers - Invalid Token",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Invalid token rejected with 401\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/service-areas",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer invalid.test.token"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Service Areas - Invalid Token",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Invalid token rejected with 401\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/verification",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer invalid.test.token"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Verification - Invalid Token",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Invalid token rejected with 401\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/providers/{{providerId}}/technicians",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer invalid.test.token"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Technicians - Invalid Token",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027Invalid token rejected with 401\u0027, function () { pm.response.to.have.status(401); });"
+                                                               ],
+                                                      "type":  "text"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 }
+             ],
+    "info":  {
+                 "description":  "Provider service runtime API security and health verification",
+                 "name":  "FixForward Provider Service - R2.15",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             }
+}

@@ -1,0 +1,29 @@
+name: Provider Service CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/R2.3-provider-entity
+  pull_request:
+    branches:
+      - main
+      - feature/R2.3-provider-entity
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Run Provider tests
+        run: mvn -B test
