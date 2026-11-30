@@ -14,6 +14,21 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: provider_db
+          POSTGRES_USER: fixforward
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward -d provider_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,4 +43,7 @@ jobs:
       - name: Run Provider tests
         env:
           FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          DB_URL: jdbc:postgresql://localhost:5432/provider_db
+          DB_USERNAME: fixforward
+          DB_PASSWORD: ci_test_password
         run: mvn -B test
