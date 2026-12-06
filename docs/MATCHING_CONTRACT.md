@@ -1,44 +1,28 @@
 # Internal Provider Matching Read Contract
 
-This contract supports Matching Service R3.5. It is an internal, read-only service API.
+This contract supports Matching Service R3.5. It is a read-only API restricted to trusted service identities.
 
 ## Endpoint
 `GET /internal/v1/matching/providers?productCategoryId={uuid}&city={city}&state={state}&postalCode={postalCode}&availableAt={ISO-8601}`
 
-Required OAuth2 scope: `matching.read`. It must be authorised by service identity scope, not provider-owner/admin roles. No customer/provider mutations are exposed.
+Required OAuth2 authority: `SCOPE_matching.read`. The endpoint is authorised by service identity scope, not provider-owner/admin roles. No customer/provider mutations are exposed.
 
 ## Response
-```json
-[{
-  "providerId":"uuid",
-  "providerName":"string",
-  "active":true,
-  "verificationStatus":"VERIFIED",
-  "supportedProductCategoryIds":["uuid"],
-  "serviceAreas":[{"city":"string","state":"string","postalCode":"string|null"}],
-  "technicians":[{
-    "technicianId":"uuid",
-    "active":true,
-    "skills":[{"name":"string","expertiseLevel":"BEGINNER|INTERMEDIATE|ADVANCED|EXPERT","yearsExperience":0}],
-    "available":true,
-    "availabilityCheckedAt":"ISO-8601"
-  }],
-  "feedback":{"averageRating":0.0,"reviewCount":0}
-}]
-```
+The response contains provider ID/name, active and verification state, explicitly configured supported product category IDs, service areas, and technician IDs with active state, skills, expertise, experience, availability, evaluation instant and configured IANA timezone. `feedback` is always `null` until a trusted feedback source is integrated.
 
-## Data ownership and required work
-- Provider and technician identity/active state, skills, service areas, verification and availability come from Provider Service's own persisted records.
-- Add provider-supported product categories as a first-class provider-owned relationship; do not infer category support from technician skill text.
-- Evaluate weekly availability and date-specific exceptions at `availableAt` using the provider's configured business timezone. Return the evaluation instant and timezone.
-- Feedback is not currently owned by Provider Service. Until a trusted feedback source is integrated, return `feedback: null`; Matching Service must not invent a rating.
-- Exclude or mark inactive providers/technicians consistently; never disclose owner email, phone, identity documents or private fields in this response.
+The response does not expose owner email, phone, identity documents, technician contact details or other private fields.
+
+## Data ownership and evaluation
+- Provider and technician identity/active state, skills, service areas, verification and availability come from Provider Service's persisted records.
+- Provider-supported product categories are stored in the first-class `provider_supported_product_categories` relationship. Product category identifiers are external Product Service IDs; no cross-service database foreign key is created.
+- Candidate providers must have the requested category and an active service area matching city/state. A service area with no postal code covers the requested postal codes; otherwise the postal code must match when supplied.
+- Weekly availability is evaluated using ISO weekday and local time in the technician's configured IANA timezone.
+- A date-specific `UNAVAILABLE` exception overrides the weekly schedule. `CUSTOM_HOURS` replaces the weekly schedule for that date.
+- Missing or invalid timezone/schedule data fails closed as unavailable.
+- Feedback is not currently owned by Provider Service. Matching must not infer or invent a rating.
 
 ## Security
-- OAuth2 client-credentials token, validated by issuer/signature/expiry.
-- Required authority: `SCOPE_matching.read`.
-- Bounded request handling; no database access from Matching Service.
-- Secrets are supplied from environment/secret manager only.
+OAuth2 client-credentials tokens must be validated by the configured JWT decoder and contain the `matching.read` scope in `scope` or `scp`. The endpoint requires `SCOPE_matching.read`. Secrets are supplied from environment/secret manager only.
 
 ## Compatibility
 This endpoint is additive and does not replace provider-owner APIs. The response schema is versioned by the `/v1` path.
