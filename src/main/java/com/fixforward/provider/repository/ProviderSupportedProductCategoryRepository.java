@@ -9,4 +9,5 @@ public interface ProviderSupportedProductCategoryRepository
         extends JpaRepository<ProviderSupportedProductCategory, UUID> {
     List<ProviderSupportedProductCategory> findAllByProvider_Id(UUID providerId);
     boolean existsByProvider_IdAndProductCategoryId(UUID providerId, UUID productCategoryId);
+    void deleteByProvider_IdAndProductCategoryId(UUID providerId, UUID productCategoryId);
 }
