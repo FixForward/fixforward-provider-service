@@ -15,8 +15,8 @@ public record MatchingProviderResponse(
         List<Technician> technicians,
         Feedback feedback) {
 
-    public record ServiceArea(String city, String state, String postalCode) {}
-    public record Skill(String name, String expertiseLevel, Integer yearsExperience) {}
+    public record ServiceArea(String city, String state, String postalCode, boolean active) {}
+    public record Skill(String name, String expertiseLevel, int yearsExperience) {}
     public record Technician(
             UUID technicianId,
             boolean active,

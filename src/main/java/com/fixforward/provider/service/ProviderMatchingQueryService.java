@@ -76,7 +76,7 @@ public class ProviderMatchingQueryService {
                                 .toList(),
                         serviceAreaRepository.findAllByProvider_Id(provider.getId()).stream()
                                 .map(area -> new MatchingProviderResponse.ServiceArea(
-                                        area.getCity(), area.getState(), area.getPostalCode()))
+                                        area.getCity(), area.getState(), area.getPostalCode(), area.isActive()))
                                 .toList(),
                         technicianRepository.findAllByProvider_Id(provider.getId()).stream()
                                 .map(technician -> toTechnician(technician, availableAt))
@@ -92,15 +92,20 @@ public class ProviderMatchingQueryService {
                         .map(skill -> new MatchingProviderResponse.Skill(
                                 skill.getSkillName(),
                                 skill.getExpertiseLevel().name(),
-                                skill.getYearsExperience()))
+                                skill.getYearsExperience() == null ? 0 : skill.getYearsExperience()))
                         .toList();
 
         TechnicianAvailabilitySettings settings =
                 settingsRepository.findById(technician.getId()).orElse(null);
         String timezone = settings == null ? null : settings.getTimezone();
-        boolean available = technician.isActive()
-                && timezone != null
-                && isAvailable(technician.getId(), availableAt, ZoneId.of(timezone));
+        boolean available = false;
+        if (technician.isActive() && timezone != null && !timezone.isBlank()) {
+            try {
+                available = isAvailable(technician.getId(), availableAt, ZoneId.of(timezone));
+            } catch (DateTimeException ignored) {
+                // Invalid persisted timezone data fails closed.
+            }
+        }
 
         return new MatchingProviderResponse.Technician(
                 technician.getId(), technician.isActive(), skills, available,
