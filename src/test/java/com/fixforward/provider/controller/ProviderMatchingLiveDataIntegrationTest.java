@@ -140,7 +140,7 @@ class ProviderMatchingLiveDataIntegrationTest {
                 INSERT INTO provider_service_areas (
                     id, provider_id, city, state, postal_code, active, created_at, updated_at
                 ) VALUES (?, ?, 'Hyderabad', 'Telangana', '500081', TRUE, ?, ?)
-                """, serviceAreaId, now, now);
+                """, serviceAreaId, providerId, now, now);
 
         jdbcTemplate.update("""
                 INSERT INTO technician_skills (
