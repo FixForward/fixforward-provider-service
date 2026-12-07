@@ -21,7 +21,6 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 
 /** Validates Identity-issued RS256 machine tokens independently of customer HS256 JWTs. */
 @Configuration(proxyBeanMethods = false)
