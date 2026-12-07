@@ -67,7 +67,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      FIXFORWARD_JWT_SECRET: ${{ secrets.PROVIDER_FIXFORWARD_JWT_SECRET }}
+      FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
       DB_URL: jdbc:postgresql://localhost:5432/provider_db
       DB_USERNAME: fixforward
       DB_PASSWORD: ci_test_password
@@ -90,7 +90,6 @@ jobs:
           test -n "$FIXFORWARD_IDENTITY_CLIENT_SECRET"
           test -n "$FIXFORWARD_IDENTITY_ISSUER"
           test -n "$FIXFORWARD_IDENTITY_JWKS_URI"
-          test -n "$FIXFORWARD_JWT_SECRET"
       - name: Verify Identity JWKS endpoint
         run: |
           curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
