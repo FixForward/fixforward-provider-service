@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -51,7 +52,7 @@ public class ServiceClientSecurityConfig {
                 scopes = jwt.getClaims().get("scp");
             }
 
-            List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+            Collection<GrantedAuthority> authorities = new ArrayList<>();
             if (scopes instanceof String scopeString) {
                 for (String scope : scopeString.split("\\s+")) {
                     if (!scope.isBlank()) {
