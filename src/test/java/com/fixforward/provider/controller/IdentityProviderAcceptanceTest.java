@@ -202,4 +202,3 @@ class IdentityProviderAcceptanceTest {
         return matcher.group(1);
     }
 }
-}
