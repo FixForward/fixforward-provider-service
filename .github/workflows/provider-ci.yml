@@ -50,7 +50,7 @@ jobs:
         run: mvn -B test
 
   identity-provider-acceptance:
-    if: ${{ github.event_name == 'workflow_dispatch' && secrets.FIXFORWARD_IDENTITY_BASE_URL != '' && secrets.FIXFORWARD_IDENTITY_CLIENT_ID != '' && secrets.FIXFORWARD_IDENTITY_CLIENT_SECRET != '' && secrets.FIXFORWARD_IDENTITY_ISSUER != '' && secrets.FIXFORWARD_IDENTITY_JWKS_URI != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -83,6 +83,14 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      - name: Verify Identity acceptance configuration
+        run: |
+          test -n "$FIXFORWARD_IDENTITY_BASE_URL"
+          test -n "$FIXFORWARD_IDENTITY_CLIENT_ID"
+          test -n "$FIXFORWARD_IDENTITY_CLIENT_SECRET"
+          test -n "$FIXFORWARD_IDENTITY_ISSUER"
+          test -n "$FIXFORWARD_IDENTITY_JWKS_URI"
+          test -n "$FIXFORWARD_JWT_SECRET"
       - name: Verify Identity JWKS endpoint
         run: |
           curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
