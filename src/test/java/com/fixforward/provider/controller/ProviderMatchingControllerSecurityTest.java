@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -45,7 +46,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         controllers = ProviderMatchingController.class,
         properties = {
                 "fixforward.oauth2.enabled=true",
-                "fixforward.oauth2.resource-server.jwk-set-uri=http://127.0.0.1:1/oauth2/jwks",
                 "fixforward.oauth2.resource-server.issuer=http://identity.test",
                 "fixforward.oauth2.resource-server.audience=fixforward-internal-services"
         })
@@ -88,6 +88,11 @@ class ProviderMatchingControllerSecurityTest {
         } catch (Exception exception) {
             throw new ExceptionInInitializerError(exception);
         }
+    }
+
+    @DynamicPropertySource
+    static void registerJwksEndpoint(DynamicPropertyRegistry registry) {
+        registry.add("fixforward.oauth2.resource-server.jwk-set-uri", () -> JWKS_URI);
     }
 
     @Autowired
