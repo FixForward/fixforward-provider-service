@@ -1,11 +1,9 @@
 package com.fixforward.provider.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -18,6 +16,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Base64;
 import java.util.UUID;
 
@@ -30,25 +34,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @EnabledIfSystemProperty(named = "fixforward.identity.acceptance.enabled", matches = "true")
 class IdentityProviderAcceptanceTest {
-    private static final String IDENTITY_BASE_URL = required("FIXFORWARD_IDENTITY_BASE_URL");
-    private static final String CLIENT_ID = required("FIXFORWARD_IDENTITY_CLIENT_ID");
-    private static final String CLIENT_SECRET = required("FIXFORWARD_IDENTITY_CLIENT_SECRET");
-    private static final String ISSUER = required("FIXFORWARD_IDENTITY_ISSUER");
-    private static final String JWKS_URI = required("FIXFORWARD_IDENTITY_JWKS_URI");
-    private static final String AUDIENCE = System.getenv().getOrDefault(
-            "FIXFORWARD_IDENTITY_AUDIENCE", "fixforward-internal-services");
+    private static String env(String key) {
+        String value = System.getenv(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing required Identity acceptance environment: " + key);
+        }
+        return value;
+    }
+
+    private static String issuer() { return env("FIXFORWARD_IDENTITY_ISSUER"); }
+    private static String jwksUri() { return env("FIXFORWARD_IDENTITY_JWKS_URI"); }
+    private static String audience() {
+        return System.getenv().getOrDefault("FIXFORWARD_IDENTITY_AUDIENCE",
+                "fixforward-internal-services");
+    }
 
     @DynamicPropertySource
     static void configureIdentityResourceServer(DynamicPropertyRegistry registry) {
         registry.add("fixforward.oauth2.enabled", () -> true);
-        registry.add("fixforward.oauth2.resource-server.jwk-set-uri", () -> JWKS_URI);
-        registry.add("fixforward.oauth2.resource-server.issuer", () -> ISSUER);
-        registry.add("fixforward.oauth2.resource-server.audience", () -> AUDIENCE);
+        registry.add("fixforward.oauth2.resource-server.jwk-set-uri", IdentityProviderAcceptanceTest::jwksUri);
+        registry.add("fixforward.oauth2.resource-server.issuer", IdentityProviderAcceptanceTest::issuer);
+        registry.add("fixforward.oauth2.resource-server.audience", IdentityProviderAcceptanceTest::audience);
     }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
-    @Autowired private ObjectMapper objectMapper;
 
     @Test
     void identityIssuedMatchingTokenAuthenticatesAgainstProviderWithRealDatabaseData() throws Exception {
@@ -66,12 +76,15 @@ class IdentityProviderAcceptanceTest {
 
         try {
             String token = requestIdentityToken();
+            Instant availableAt = LocalDate.now(ZoneOffset.UTC)
+                    .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
+                    .plusWeeks(1).atTime(10, 0).toInstant(ZoneOffset.UTC);
             mockMvc.perform(get("/internal/v1/matching/providers")
                             .param("productCategoryId", categoryId.toString())
                             .param("city", "Hyderabad")
                             .param("state", "Telangana")
                             .param("postalCode", "500081")
-                            .param("availableAt", "2026-12-07T10:00:00Z")
+                            .param("availableAt", availableAt.toString())
                             .header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].providerId").value(providerId.toString()))
@@ -89,11 +102,14 @@ class IdentityProviderAcceptanceTest {
     }
 
     private String requestIdentityToken() throws Exception {
+        String identityBaseUrl = env("FIXFORWARD_IDENTITY_BASE_URL");
+        String clientId = env("FIXFORWARD_IDENTITY_CLIENT_ID");
+        String clientSecret = env("FIXFORWARD_IDENTITY_CLIENT_SECRET");
         String basic = Base64.getEncoder().encodeToString(
-                (CLIENT_ID + ":" + CLIENT_SECRET)
+                (clientId + ":" + clientSecret)
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(IDENTITY_BASE_URL + "/oauth2/token"))
+                .uri(URI.create(identityBaseUrl + "/oauth2/token"))
                 .header("Authorization", "Basic " + basic)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(
@@ -105,10 +121,12 @@ class IdentityProviderAcceptanceTest {
                 .withFailMessage("Identity token endpoint returned %s: %s",
                         response.statusCode(), response.body())
                 .isEqualTo(200);
-        JsonNode body = objectMapper.readTree(response.body());
-        assertThat(body.path("token_type").asText()).isEqualToIgnoringCase("Bearer");
-        assertThat(body.path("scope").asText()).contains("matching.read");
-        String token = body.path("access_token").asText();
+        String responseBody = response.body();
+        String tokenType = jsonString(responseBody, "token_type");
+        String scope = jsonString(responseBody, "scope");
+        String token = jsonString(responseBody, "access_token");
+        assertThat(tokenType).isEqualToIgnoringCase("Bearer");
+        assertThat(scope).contains("matching.read");
         assertThat(token).isNotBlank();
         return token;
     }
@@ -175,11 +193,13 @@ class IdentityProviderAcceptanceTest {
         jdbcTemplate.update("DELETE FROM providers WHERE id = ?", providerId);
     }
 
-    private static String required(String key) {
-        String value = System.getenv(key);
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Missing required Identity acceptance environment: " + key);
+    private static String jsonString(String json, String field) {
+        String expression = "\"" + Pattern.quote(field) + "\"\\s*:\\s*\"([^\"]*)\"";
+        Matcher matcher = Pattern.compile(expression).matcher(json);
+        if (!matcher.find()) {
+            throw new AssertionError("Identity token response is missing JSON field: " + field);
         }
-        return value;
+        return matcher.group(1);
     }
+}
 }

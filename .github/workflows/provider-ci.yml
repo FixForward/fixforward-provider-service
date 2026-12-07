@@ -95,4 +95,4 @@ jobs:
         run: |
           curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
       - name: Run real Identity-to-Provider acceptance test
-        run: mvn -B -Dtest=IdentityProviderAcceptanceTest test
+        run: mvn -B -Dtest=IdentityProviderAcceptanceTest -Dfixforward.identity.acceptance.enabled=true test
