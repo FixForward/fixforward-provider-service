@@ -1,12 +1,14 @@
 package com.fixforward.provider.security;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -15,8 +17,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+
+import java.util.ArrayList;
+import java.util.Collection;
 
 /** Validates Identity-issued RS256 machine tokens independently of customer HS256 JWTs. */
 @Configuration(proxyBeanMethods = false)
@@ -40,11 +44,30 @@ public class ServiceClientSecurityConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(issuer), audienceValidator));
 
-        JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
-        scopes.setAuthoritiesClaimName("scope");
-        scopes.setAuthorityPrefix("SCOPE_");
         JwtAuthenticationConverter authentication = new JwtAuthenticationConverter();
-        authentication.setJwtGrantedAuthoritiesConverter(scopes);
+        authentication.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Object scopes = jwt.getClaims().get("scope");
+            if (scopes == null) {
+                scopes = jwt.getClaims().get("scp");
+            }
+
+            Collection<GrantedAuthority> authorities = new ArrayList<>();
+            if (scopes instanceof String scopeString) {
+                for (String scope : scopeString.split("\\s+")) {
+                    if (!scope.isBlank()) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
+                    }
+                }
+            } else if (scopes instanceof Collection<?> scopeValues) {
+                scopeValues.stream()
+                        .filter(String.class::isInstance)
+                        .map(String.class::cast)
+                        .filter(scope -> !scope.isBlank())
+                        .map(scope -> new SimpleGrantedAuthority("SCOPE_" + scope))
+                        .forEach(authorities::add);
+            }
+            return authorities;
+        });
 
         http.securityMatcher("/internal/v1/matching/**")
                 .csrf(csrf -> csrf.disable())

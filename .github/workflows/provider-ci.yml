@@ -1,4 +1,4 @@
-﻿name: Provider Service CI
+name: Provider Service CI
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feature/R2.3-provider-entity
+  workflow_dispatch:
 
 jobs:
   test:
@@ -47,3 +48,50 @@ jobs:
           DB_USERNAME: fixforward
           DB_PASSWORD: ci_test_password
         run: mvn -B test
+
+  identity-provider-acceptance:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: provider_db
+          POSTGRES_USER: fixforward
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward -d provider_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      DB_URL: jdbc:postgresql://localhost:5432/provider_db
+      DB_USERNAME: fixforward
+      DB_PASSWORD: ci_test_password
+      FIXFORWARD_IDENTITY_BASE_URL: ${{ secrets.FIXFORWARD_IDENTITY_BASE_URL }}
+      FIXFORWARD_IDENTITY_CLIENT_ID: ${{ secrets.FIXFORWARD_IDENTITY_CLIENT_ID }}
+      FIXFORWARD_IDENTITY_CLIENT_SECRET: ${{ secrets.FIXFORWARD_IDENTITY_CLIENT_SECRET }}
+      FIXFORWARD_IDENTITY_ISSUER: ${{ secrets.FIXFORWARD_IDENTITY_ISSUER }}
+      FIXFORWARD_IDENTITY_JWKS_URI: ${{ secrets.FIXFORWARD_IDENTITY_JWKS_URI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Verify Identity acceptance configuration
+        run: |
+          test -n "$FIXFORWARD_IDENTITY_BASE_URL"
+          test -n "$FIXFORWARD_IDENTITY_CLIENT_ID"
+          test -n "$FIXFORWARD_IDENTITY_CLIENT_SECRET"
+          test -n "$FIXFORWARD_IDENTITY_ISSUER"
+          test -n "$FIXFORWARD_IDENTITY_JWKS_URI"
+      - name: Verify Identity JWKS endpoint
+        run: |
+          curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
+      - name: Run real Identity-to-Provider acceptance test
+        run: mvn -B -Dtest=IdentityProviderAcceptanceTest -Dfixforward.identity.acceptance.enabled=true test
