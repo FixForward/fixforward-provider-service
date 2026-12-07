@@ -140,7 +140,7 @@ class ProviderMatchingLiveDataIntegrationTest {
                 INSERT INTO provider_service_areas (
                     id, provider_id, city, state, postal_code, active, created_at, updated_at
                 ) VALUES (?, ?, 'Hyderabad', 'Telangana', '500081', TRUE, ?, ?)
-                """, serviceAreaId, providerId, now, now);
+                """, serviceAreaId, now, now);
 
         jdbcTemplate.update("""
                 INSERT INTO technician_skills (
@@ -191,13 +191,7 @@ class ProviderMatchingLiveDataIntegrationTest {
 
     @Test
     void realRs256MatchingRequestReturnsPersistedEligibleProviderData() throws Exception {
-        mockMvc.perform(get("/internal/v1/matching/providers")
-                        .param("productCategoryId", categoryId.toString())
-                        .param("city", "Hyderabad")
-                        .param("state", "Telangana")
-                        .param("postalCode", "500081")
-                        .param("availableAt", AVAILABLE_AT.toString())
-                        .header("Authorization", "Bearer " + matchingServiceToken()))
+        performMatchingRequest(matchingServiceToken("scope", "matching.read"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].providerId").value(providerId.toString()))
                 .andExpect(jsonPath("$[0].providerName").value("PR12 Verified Plumbing"))
@@ -212,22 +206,53 @@ class ProviderMatchingLiveDataIntegrationTest {
                         .value("plumbing"));
     }
 
-    private String matchingServiceToken() throws Exception {
+    @Test
+    void acceptsMatchingReadScopeFromScpClaim() throws Exception {
+        performMatchingRequest(matchingServiceToken("scp", "matching.read"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].providerId").value(providerId.toString()));
+    }
+
+    @Test
+    void rejectsRs256TokenWithoutMatchingReadScope() throws Exception {
+        performMatchingRequest(matchingServiceToken(null, null))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsInvalidBearerToken() throws Exception {
+        performMatchingRequest("not-a-valid-jwt")
+                .andExpect(status().isUnauthorized());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions performMatchingRequest(String token)
+            throws Exception {
+        return mockMvc.perform(get("/internal/v1/matching/providers")
+                .param("productCategoryId", categoryId.toString())
+                .param("city", "Hyderabad")
+                .param("state", "Telangana")
+                .param("postalCode", "500081")
+                .param("availableAt", AVAILABLE_AT.toString())
+                .header("Authorization", "Bearer " + token));
+    }
+
+    private String matchingServiceToken(String scopeClaim, String scopeValue) throws Exception {
         Instant now = Instant.now();
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
                 .subject("matching-service")
                 .issuer(ISSUER)
                 .audience(AUDIENCE)
                 .issueTime(Date.from(now.minusSeconds(5)))
-                .expirationTime(Date.from(now.plusSeconds(300)))
-                .claim("scope", "matching.read")
-                .build();
+                .expirationTime(Date.from(now.plusSeconds(300)));
+        if (scopeClaim != null && scopeValue != null) {
+            claims.claim(scopeClaim, scopeValue);
+        }
 
         SignedJWT jwt = new SignedJWT(
                 new JWSHeader.Builder(JWSAlgorithm.RS256)
                         .keyID(SIGNING_KEY.getKeyID())
                         .build(),
-                claims);
+                claims.build());
         jwt.sign(new RSASSASigner(SIGNING_KEY.toPrivateKey()));
         return jwt.serialize();
     }
