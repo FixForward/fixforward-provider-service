@@ -40,13 +40,13 @@ public class ProviderRegistrationService {
     }
 
     @Transactional(readOnly = true)
-    public ProviderProfileResponse getProviderProfileByEmail(String authenticatedEmail) {
+    public UUID getProviderIdByEmail(String authenticatedEmail) {
         if (authenticatedEmail == null || authenticatedEmail.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated provider email is missing");
         }
         Provider provider = providerRepository.findByEmailIgnoreCase(authenticatedEmail.trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Provider profile not found"));
-        return mapToProfileResponse(provider);
+        return provider.getId();
     }
 
     @Transactional(readOnly = true)
