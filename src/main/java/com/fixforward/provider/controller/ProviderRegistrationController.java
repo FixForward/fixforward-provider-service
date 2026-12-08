@@ -45,14 +45,16 @@ public class ProviderRegistrationController {
 
     @PreAuthorize("hasRole('PROVIDER')")
     @GetMapping("/me")
-    public ResponseEntity<ProviderProfileResponse> getMyProviderProfile(
+    public ResponseEntity<ProviderIdentityResponse> getMyProviderProfile(
             @AuthenticationPrincipal Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(
-                providerRegistrationService.getProviderProfileByEmail(jwt.getSubject()));
+                new ProviderIdentityResponse(providerRegistrationService.getProviderIdByEmail(jwt.getSubject())));
     }
+
+    public record ProviderIdentityResponse(UUID providerId) {}
 
     @GetMapping("/{id}")
     public ResponseEntity<ProviderProfileResponse> getProviderProfile(
