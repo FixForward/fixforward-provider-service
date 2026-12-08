@@ -185,7 +185,7 @@ class ProviderRegistrationServiceTest {
     }
 
     @Test
-    void getProviderProfileByEmailReturnsTheAuthoritativeProviderProfileId() throws Exception {
+    void getProviderIdByEmailReturnsOnlyTheAuthoritativeProviderProfileId() throws Exception {
         UUID providerId = UUID.randomUUID();
         Provider provider = new Provider(
                 "FixForward Plumbing", "Test Owner", "owner@example.com", "+919876543210",
@@ -194,23 +194,22 @@ class ProviderRegistrationServiceTest {
         when(providerRepository.findByEmailIgnoreCase("owner@example.com"))
                 .thenReturn(Optional.of(provider));
 
-        ProviderProfileResponse response = service.getProviderProfileByEmail("owner@example.com");
+        UUID resolvedProviderId = service.getProviderIdByEmail("owner@example.com");
 
-        assertEquals(providerId, response.getId());
-        assertEquals("owner@example.com", response.getEmail());
+        assertEquals(providerId, resolvedProviderId);
         verify(providerRepository).findByEmailIgnoreCase("owner@example.com");
     }
 
     @Test
     void getProviderProfileByEmailRejectsMissingOrUnlinkedIdentity() {
         ResponseStatusException missingEmail = assertThrows(ResponseStatusException.class,
-                () -> service.getProviderProfileByEmail(" "));
+                () -> service.getProviderIdByEmail(" "));
         assertEquals(HttpStatus.UNAUTHORIZED, missingEmail.getStatusCode());
 
         when(providerRepository.findByEmailIgnoreCase("unknown@example.com"))
                 .thenReturn(Optional.empty());
         ResponseStatusException notFound = assertThrows(ResponseStatusException.class,
-                () -> service.getProviderProfileByEmail("unknown@example.com"));
+                () -> service.getProviderIdByEmail("unknown@example.com"));
         assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
     }
 
