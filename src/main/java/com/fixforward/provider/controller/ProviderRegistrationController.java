@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.UUID;
 
@@ -40,6 +42,19 @@ public class ProviderRegistrationController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(registeredProvider);
     }
+
+    @PreAuthorize("hasRole('PROVIDER')")
+    @GetMapping("/me")
+    public ResponseEntity<ProviderIdentityResponse> getMyProviderProfile(
+            @AuthenticationPrincipal Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(
+                new ProviderIdentityResponse(providerRegistrationService.getProviderIdByEmail(jwt.getSubject())));
+    }
+
+    public record ProviderIdentityResponse(UUID providerId) {}
 
     @GetMapping("/{id}")
     public ResponseEntity<ProviderProfileResponse> getProviderProfile(
