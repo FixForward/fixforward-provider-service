@@ -17,21 +17,10 @@ permissions:
 jobs:
   verify:
     name: Maven verification and PostgreSQL integration tests
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: provider_db
-          POSTGRES_USER: fixforward
-          POSTGRES_PASSWORD: ci_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixforward -d provider_db"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    runs-on: [self-hosted, Windows, X64]
+    env:
+      PROVIDER_POSTGRES_CONTAINER: provider-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,99 +28,136 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: "21"
           cache: maven
+      - name: Start PostgreSQL
+        shell: powershell
+        run: |
+          docker run --detach --name $env:PROVIDER_POSTGRES_CONTAINER --publish "127.0.0.1::5432" --env POSTGRES_DB=provider_db --env POSTGRES_USER=fixforward --env POSTGRES_PASSWORD=ci_test_password postgres:16
+          if ($LASTEXITCODE -ne 0) { throw "Could not start PostgreSQL container." }
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            docker exec $env:PROVIDER_POSTGRES_CONTAINER pg_isready -U fixforward -d provider_db
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) {
+            docker logs $env:PROVIDER_POSTGRES_CONTAINER
+            throw "PostgreSQL did not become ready."
+          }
+          $publishedPort = docker port $env:PROVIDER_POSTGRES_CONTAINER 5432/tcp
+          if ($LASTEXITCODE -ne 0) { throw "Could not determine PostgreSQL published port." }
+          $port = ($publishedPort -split ':')[-1].Trim()
+          $envLines = @(
+            "DB_URL=jdbc:postgresql://127.0.0.1:$port/provider_db",
+            "DB_USERNAME=fixforward",
+            "DB_PASSWORD=ci_test_password"
+          ) -join "`n"
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "$envLines`n", [System.Text.UTF8Encoding]::new($false))
       - name: Run unit and PostgreSQL integration tests
-        env:
-          FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-          DB_URL: jdbc:postgresql://localhost:5432/provider_db
-          DB_USERNAME: fixforward
-          DB_PASSWORD: ci_test_password
-        run: mvn -B verify
+        run: mvn -B -ntp verify
+      - name: Remove PostgreSQL
+        if: always()
+        shell: powershell
+        run: |
+          $container = docker ps -aq --filter "name=^/$env:PROVIDER_POSTGRES_CONTAINER$"
+          if ($container) {
+            docker rm -f $env:PROVIDER_POSTGRES_CONTAINER
+            if ($LASTEXITCODE -ne 0) { throw "Could not remove PostgreSQL container." }
+          }
 
   docker-and-postman-smoke:
     name: Docker image and Postman security smoke tests
     needs: verify
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: provider_db
-          POSTGRES_USER: fixforward
-          POSTGRES_PASSWORD: ci_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixforward -d provider_db"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    runs-on: [self-hosted, Windows, X64]
+    env:
+      PROVIDER_POSTGRES_CONTAINER: provider-smoke-db-${{ github.run_id }}-${{ github.run_attempt }}
+      PROVIDER_APP_CONTAINER: provider-smoke-app-${{ github.run_id }}-${{ github.run_attempt }}
+      FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker build --pull -t fixforward-provider:${{ github.sha }} .
-      - name: Start Provider Service container
-        run: |
-          docker run -d --name provider-service-smoke \
-            --add-host=host.docker.internal:host-gateway \
-            -p 18080:8080 \
-            -e DB_URL=jdbc:postgresql://host.docker.internal:5432/provider_db \
-            -e DB_USERNAME=fixforward \
-            -e DB_PASSWORD=ci_test_password \
-            -e FIXFORWARD_JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-            -e OAUTH2_RESOURCE_SERVER_ENABLED=false \
-            fixforward-provider:${{ github.sha }}
-      - name: Wait for application health
-        run: |
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:18080/actuator/health | tee /tmp/provider-health.json; then
-              grep -q '"status":"UP"' /tmp/provider-health.json && exit 0
-            fi
-            sleep 2
-          done
-          docker logs provider-service-smoke
-          exit 1
       - name: Set up Node.js for Newman
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22"
+      - name: Start PostgreSQL
+        shell: powershell
+        run: |
+          docker run --detach --name $env:PROVIDER_POSTGRES_CONTAINER --publish "127.0.0.1::5432" --env POSTGRES_DB=provider_db --env POSTGRES_USER=fixforward --env POSTGRES_PASSWORD=ci_test_password postgres:16
+          if ($LASTEXITCODE -ne 0) { throw "Could not start PostgreSQL container." }
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            docker exec $env:PROVIDER_POSTGRES_CONTAINER pg_isready -U fixforward -d provider_db
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) {
+            docker logs $env:PROVIDER_POSTGRES_CONTAINER
+            throw "PostgreSQL did not become ready."
+          }
+          $publishedPort = docker port $env:PROVIDER_POSTGRES_CONTAINER 5432/tcp
+          if ($LASTEXITCODE -ne 0) { throw "Could not determine PostgreSQL published port." }
+          $dbPort = ($publishedPort -split ':')[-1].Trim()
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PROVIDER_DB_PORT=$dbPort`n", [System.Text.UTF8Encoding]::new($false))
+      - name: Build Docker image
+        run: docker build --pull -t fixforward-provider:${{ github.sha }} .
+      - name: Start Provider Service container
+        shell: powershell
+        run: |
+          docker run --detach --name $env:PROVIDER_APP_CONTAINER --publish "127.0.0.1::8080" --env "DB_URL=jdbc:postgresql://host.docker.internal:$env:PROVIDER_DB_PORT/provider_db" --env DB_USERNAME=fixforward --env DB_PASSWORD=ci_test_password --env "FIXFORWARD_JWT_SECRET=$env:FIXFORWARD_JWT_SECRET" --env OAUTH2_RESOURCE_SERVER_ENABLED=false fixforward-provider:${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { throw "Could not start Provider Service container." }
+          $publishedPort = docker port $env:PROVIDER_APP_CONTAINER 8080/tcp
+          if ($LASTEXITCODE -ne 0) { throw "Could not determine Provider Service published port." }
+          $appPort = ($publishedPort -split ':')[-1].Trim()
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PROVIDER_APP_PORT=$appPort`n", [System.Text.UTF8Encoding]::new($false))
+      - name: Wait for application health
+        shell: powershell
+        run: |
+          $healthy = $false
+          for ($attempt = 0; $attempt -lt 60; $attempt++) {
+            try {
+              $health = Invoke-RestMethod -Uri "http://127.0.0.1:$env:PROVIDER_APP_PORT/actuator/health" -TimeoutSec 5
+              if ($health.status -eq "UP") { $healthy = $true; break }
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $healthy) {
+            docker logs $env:PROVIDER_APP_CONTAINER
+            throw "Provider Service did not report healthy."
+          }
       - name: Run Postman security smoke collection
+        shell: powershell
         run: |
           npm install --global newman
-          newman run FixForward-Provider-R2.15.postman_collection.json \
-            --folder "Security smoke (CI-safe)" \
-            --env-var "baseUrl=http://127.0.0.1:18080"
+          if ($LASTEXITCODE -ne 0) { throw "Could not install Newman." }
+          newman run FixForward-Provider-R2.15.postman_collection.json --folder "Security smoke (CI-safe)" --env-var "baseUrl=http://127.0.0.1:$env:PROVIDER_APP_PORT"
+          if ($LASTEXITCODE -ne 0) { throw "Postman security smoke tests failed." }
       - name: Show container logs on failure
         if: failure()
-        run: docker logs provider-service-smoke || true
-      - name: Stop Provider Service container
+        shell: powershell
+        run: |
+          docker logs $env:PROVIDER_APP_CONTAINER
+      - name: Remove Provider Service and PostgreSQL containers
         if: always()
-        run: docker rm -f provider-service-smoke || true
+        shell: powershell
+        run: |
+          foreach ($name in @($env:PROVIDER_APP_CONTAINER, $env:PROVIDER_POSTGRES_CONTAINER)) {
+            $container = docker ps -aq --filter "name=^/$name$"
+            if ($container) {
+              docker rm -f $name
+              if ($LASTEXITCODE -ne 0) { throw "Could not remove container $name." }
+            }
+          }
 
   identity-provider-acceptance:
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: provider_db
-          POSTGRES_USER: fixforward
-          POSTGRES_PASSWORD: ci_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixforward -d provider_db"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    runs-on: [self-hosted, Windows, X64]
     env:
+      PROVIDER_POSTGRES_CONTAINER: provider-identity-db-${{ github.run_id }}-${{ github.run_attempt }}
       FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-      DB_URL: jdbc:postgresql://localhost:5432/provider_db
-      DB_USERNAME: fixforward
-      DB_PASSWORD: ci_test_password
       FIXFORWARD_IDENTITY_BASE_URL: ${{ secrets.FIXFORWARD_IDENTITY_BASE_URL }}
       FIXFORWARD_IDENTITY_CLIENT_ID: ${{ secrets.FIXFORWARD_IDENTITY_CLIENT_ID }}
       FIXFORWARD_IDENTITY_CLIENT_SECRET: ${{ secrets.FIXFORWARD_IDENTITY_CLIENT_SECRET }}
@@ -142,16 +168,51 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: "21"
           cache: maven
-      - name: Verify Identity acceptance configuration
+      - name: Start PostgreSQL
+        shell: powershell
         run: |
-          test -n "$FIXFORWARD_IDENTITY_BASE_URL"
-          test -n "$FIXFORWARD_IDENTITY_CLIENT_ID"
-          test -n "$FIXFORWARD_IDENTITY_CLIENT_SECRET"
-          test -n "$FIXFORWARD_IDENTITY_ISSUER"
-          test -n "$FIXFORWARD_IDENTITY_JWKS_URI"
+          docker run --detach --name $env:PROVIDER_POSTGRES_CONTAINER --publish "127.0.0.1::5432" --env POSTGRES_DB=provider_db --env POSTGRES_USER=fixforward --env POSTGRES_PASSWORD=ci_test_password postgres:16
+          if ($LASTEXITCODE -ne 0) { throw "Could not start PostgreSQL container." }
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            docker exec $env:PROVIDER_POSTGRES_CONTAINER pg_isready -U fixforward -d provider_db
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) {
+            docker logs $env:PROVIDER_POSTGRES_CONTAINER
+            throw "PostgreSQL did not become ready."
+          }
+          $publishedPort = docker port $env:PROVIDER_POSTGRES_CONTAINER 5432/tcp
+          if ($LASTEXITCODE -ne 0) { throw "Could not determine PostgreSQL published port." }
+          $port = ($publishedPort -split ':')[-1].Trim()
+          $envLines = @(
+            "DB_URL=jdbc:postgresql://127.0.0.1:$port/provider_db",
+            "DB_USERNAME=fixforward",
+            "DB_PASSWORD=ci_test_password"
+          ) -join "`n"
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "$envLines`n", [System.Text.UTF8Encoding]::new($false))
+      - name: Verify Identity acceptance configuration
+        shell: powershell
+        run: |
+          foreach ($key in @("FIXFORWARD_IDENTITY_BASE_URL", "FIXFORWARD_IDENTITY_CLIENT_ID", "FIXFORWARD_IDENTITY_CLIENT_SECRET", "FIXFORWARD_IDENTITY_ISSUER", "FIXFORWARD_IDENTITY_JWKS_URI")) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing required Identity acceptance secret: $key" }
+          }
       - name: Verify Identity JWKS endpoint
-        run: curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
+        shell: powershell
+        run: |
+          $jwks = Invoke-RestMethod -Uri $env:FIXFORWARD_IDENTITY_JWKS_URI -TimeoutSec 15
+          if (-not $jwks.keys -or $jwks.keys.Count -lt 1) { throw "Identity JWKS endpoint returned no signing keys." }
       - name: Run real Identity-to-Provider acceptance test
-        run: mvn -B -Dtest=IdentityProviderAcceptanceTest -Dfixforward.identity.acceptance.enabled=true test
+        run: mvn -B -ntp -Dtest=IdentityProviderAcceptanceTest -Dfixforward.identity.acceptance.enabled=true test
+      - name: Remove PostgreSQL
+        if: always()
+        shell: powershell
+        run: |
+          $container = docker ps -aq --filter "name=^/$env:PROVIDER_POSTGRES_CONTAINER$"
+          if ($container) {
+            docker rm -f $env:PROVIDER_POSTGRES_CONTAINER
+            if ($LASTEXITCODE -ne 0) { throw "Could not remove PostgreSQL container." }
+          }
