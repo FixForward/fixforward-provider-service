@@ -17,7 +17,7 @@ permissions:
 jobs:
   verify:
     name: Maven verification and PostgreSQL integration tests
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: [self-hosted, Windows, X64, r2_runner]
     env:
       PROVIDER_POSTGRES_CONTAINER: provider-ci-${{ github.run_id }}-${{ github.run_attempt }}
       FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -100,7 +100,7 @@ jobs:
   docker-and-postman-smoke:
     name: Docker image and Postman security smoke tests
     needs: verify
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: [self-hosted, Windows, X64, r2_runner]
     env:
       PROVIDER_POSTGRES_CONTAINER: provider-smoke-db-${{ github.run_id }}-${{ github.run_attempt }}
       PROVIDER_APP_CONTAINER: provider-smoke-app-${{ github.run_id }}-${{ github.run_attempt }}
@@ -216,7 +216,7 @@ jobs:
 
   identity-provider-acceptance:
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: [self-hosted, Windows, X64, r2_runner]
     env:
       PROVIDER_POSTGRES_CONTAINER: provider-identity-db-${{ github.run_id }}-${{ github.run_attempt }}
       FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
