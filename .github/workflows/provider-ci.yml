@@ -5,16 +5,19 @@ on:
     branches:
       - main
       - feature/R2.3-provider-entity
+      - r2/complete-provider-service
   pull_request:
     branches:
       - main
-      - feature/R2.3-provider-entity
   workflow_dispatch:
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
+permissions:
+  contents: read
 
+jobs:
+  verify:
+    name: Maven verification and PostgreSQL integration tests
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:16
@@ -29,25 +32,83 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
-
-      - name: Run Provider tests
+      - name: Run unit and PostgreSQL integration tests
         env:
           FIXFORWARD_JWT_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
           DB_URL: jdbc:postgresql://localhost:5432/provider_db
           DB_USERNAME: fixforward
           DB_PASSWORD: ci_test_password
-        run: mvn -B test
+        run: mvn -B verify
+
+  docker-and-postman-smoke:
+    name: Docker image and Postman security smoke tests
+    needs: verify
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: provider_db
+          POSTGRES_USER: fixforward
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward -d provider_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build --pull -t fixforward-provider:${{ github.sha }} .
+      - name: Start Provider Service container
+        run: |
+          docker run -d --name provider-service-smoke \
+            --add-host=host.docker.internal:host-gateway \
+            -p 18080:8080 \
+            -e DB_URL=jdbc:postgresql://host.docker.internal:5432/provider_db \
+            -e DB_USERNAME=fixforward \
+            -e DB_PASSWORD=ci_test_password \
+            -e FIXFORWARD_JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e OAUTH2_RESOURCE_SERVER_ENABLED=false \
+            fixforward-provider:${{ github.sha }}
+      - name: Wait for application health
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:18080/actuator/health | tee /tmp/provider-health.json; then
+              grep -q '"status":"UP"' /tmp/provider-health.json && exit 0
+            fi
+            sleep 2
+          done
+          docker logs provider-service-smoke
+          exit 1
+      - name: Set up Node.js for Newman
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Postman security smoke collection
+        run: |
+          npm install --global newman
+          newman run FixForward-Provider-R2.15.postman_collection.json \
+            --folder "Security smoke (CI-safe)" \
+            --env-var "baseUrl=http://127.0.0.1:18080"
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs provider-service-smoke || true
+      - name: Stop Provider Service container
+        if: always()
+        run: docker rm -f provider-service-smoke || true
 
   identity-provider-acceptance:
     if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -91,7 +152,6 @@ jobs:
           test -n "$FIXFORWARD_IDENTITY_ISSUER"
           test -n "$FIXFORWARD_IDENTITY_JWKS_URI"
       - name: Verify Identity JWKS endpoint
-        run: |
-          curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
+        run: curl --fail --silent --show-error "$FIXFORWARD_IDENTITY_JWKS_URI" | jq -e '.keys | length > 0'
       - name: Run real Identity-to-Provider acceptance test
         run: mvn -B -Dtest=IdentityProviderAcceptanceTest -Dfixforward.identity.acceptance.enabled=true test
