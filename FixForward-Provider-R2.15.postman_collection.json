@@ -217,16 +217,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"businessName\": \"FixForward Postman Test Provider\",\n  \"ownerName\": \"Postman Test Owner\",\n  \"email\": \"{{providerEmail}}\",\n  \"phone\": \"+919876543210\",\n  \"description\": \"Provider profile created by the Postman acceptance workflow.\",\n  \"addressLine\": \"10 Test Road\",\n  \"city\": \"Hyderabad\",\n  \"state\": \"Telangana\",\n  \"postalCode\": \"500081\"\n}",
@@ -263,17 +254,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "me"
-              ]
-            }
+            "url": "{{baseUrl}}/api/providers/me"
           },
           "event": [
             {
@@ -301,17 +282,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}"
-              ]
-            }
+            "url": "{{baseUrl}}/api/providers/{{providerId}}"
           },
           "event": [
             {
@@ -341,17 +312,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"businessName\": \"FixForward Postman Test Provider Updated\",\n  \"ownerName\": \"Postman Test Owner\",\n  \"email\": \"{{providerEmail}}\",\n  \"phone\": \"+919876543210\",\n  \"description\": \"Updated profile through Postman.\",\n  \"addressLine\": \"11 Test Road\",\n  \"city\": \"Hyderabad\",\n  \"state\": \"Telangana\",\n  \"postalCode\": \"500081\"\n}",
@@ -390,18 +351,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}/service-areas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}",
-                "service-areas"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/service-areas",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"city\": \"Hyderabad\",\n  \"state\": \"Telangana\",\n  \"postalCode\": \"500081\",\n  \"active\": true\n}",
@@ -442,18 +392,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}/technicians",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}",
-                "technicians"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/technicians",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Technician\",\n  \"email\": \"postman-technician@example.com\",\n  \"phone\": \"+919876543211\"\n}",
@@ -495,20 +434,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}/technicians/{{technicianId}}/skills",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}",
-                "technicians",
-                "{{technicianId}}",
-                "skills"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/technicians/{{technicianId}}/skills",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"skillName\": \"plumbing\",\n  \"expertiseLevel\": \"ADVANCED\",\n  \"yearsExperience\": 5\n}",
@@ -547,21 +473,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}/technicians/{{technicianId}}/availability/settings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}",
-                "technicians",
-                "{{technicianId}}",
-                "availability",
-                "settings"
-              ]
-            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/technicians/{{technicianId}}/availability/settings",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"timezone\": \"Asia/Kolkata\"\n}",
@@ -595,18 +507,7 @@
                 "type": "text"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/{{providerId}}/verification",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "providers",
-                "{{providerId}}",
-                "verification"
-              ]
-            }
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/verification"
           },
           "event": [
             {
