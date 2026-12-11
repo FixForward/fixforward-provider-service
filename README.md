@@ -95,3 +95,8 @@ The runtime image runs as a non-root user. Provide database connectivity and sec
 ## Related contract
 
 See [docs/MATCHING_CONTRACT.md](docs/MATCHING_CONTRACT.md) for the internal Matching Service provider-read contract.
+
+
+## CI runner requirements
+
+Provider Service CI targets the FixForward self-hosted Windows x64 runner. The runner must have Java 21, Maven, Git, Node.js (installed by the workflow), and Docker Desktop configured for Linux containers. The workflow attempts to start the Docker Desktop service/application before creating PostgreSQL and Provider Service containers. If the Linux engine is unavailable, start Docker Desktop on the runner machine and rerun the workflow.
