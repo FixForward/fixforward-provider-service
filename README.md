@@ -100,3 +100,6 @@ See [docs/MATCHING_CONTRACT.md](docs/MATCHING_CONTRACT.md) for the internal Matc
 ## CI runner requirements
 
 Provider Service CI targets the FixForward self-hosted Windows x64 runner. The runner must have Java 21, Maven, Git, Node.js (installed by the workflow), and Docker Desktop configured for Linux containers. The workflow attempts to start the Docker Desktop service/application before creating PostgreSQL and Provider Service containers. If the Linux engine is unavailable, start Docker Desktop on the runner machine and rerun the workflow.
+
+
+The PostgreSQL-backed `ProviderSelfIdentityApiIntegrationTest` exercises the `GET /api/providers/me` HTTP/security contract: owner-to-profile-ID mapping, customer-role denial, unlinked-provider handling, and unauthenticated rejection. It also verifies that the self-identity response does not leak provider contact or address fields.
