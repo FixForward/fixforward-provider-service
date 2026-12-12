@@ -43,8 +43,8 @@ public class JwtConfig {
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
             @Value("${fixforward.oauth2.enabled:false}") boolean oauth2Enabled,
-            @Value("${fixforward.jwt.jwk-set-uri}") String identityJwkSetUri,
-            @Value("${fixforward.jwt.issuer}") String identityIssuer,
+            @Value("${fixforward.jwt.jwk-set-uri:http://localhost:8080/oauth2/jwks}") String identityJwkSetUri,
+            @Value("${fixforward.jwt.issuer:http://localhost:8080}") String identityIssuer,
             @Value("${fixforward.jwt.audience:fixforward-api}") String identityAudience,
             @Value("${fixforward.oauth2.resource-server.jwk-set-uri:http://localhost:8081/oauth2/jwks}") String machineJwkSetUri,
             @Value("${fixforward.oauth2.resource-server.issuer:http://localhost:8081}") String machineIssuer,
