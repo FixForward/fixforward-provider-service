@@ -35,40 +35,49 @@ public class JwtConfig {
     }
 
     /**
-     * HS256 legacy identity tokens, RS256 Identity user tokens (fixforward-api audience),
-     * and RS256 machine tokens (fixforward-internal-services audience) use separate validators.
-     * The unverified header/claims select a verifier only; the selected decoder verifies the signature.
+     * HS256 legacy identity tokens, RS256 Identity user tokens and RS256 machine tokens
+     * use separate JWK endpoints and audience/issuer validators. Unverified claims select
+     * a verifier only; the selected decoder still verifies the signature and claims.
      */
     @Bean
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
             @Value("${fixforward.oauth2.enabled:false}") boolean oauth2Enabled,
-            @Value("${fixforward.oauth2.resource-server.jwk-set-uri:http://localhost:8081/oauth2/jwks}") String jwkSetUri,
-            @Value("${fixforward.oauth2.resource-server.issuer:http://localhost:8081}") String issuer,
-            @Value("${fixforward.oauth2.resource-server.audience:fixforward-internal-services}") String machineAudience,
-            @Value("${fixforward.jwt.audience:fixforward-api}") String identityAudience) {
-        return createDecoder(jwtSecretKey, oauth2Enabled, jwkSetUri, issuer, machineAudience, identityAudience);
+            @Value("${fixforward.jwt.jwk-set-uri}") String identityJwkSetUri,
+            @Value("${fixforward.jwt.issuer}") String identityIssuer,
+            @Value("${fixforward.jwt.audience:fixforward-api}") String identityAudience,
+            @Value("${fixforward.oauth2.resource-server.jwk-set-uri:http://localhost:8081/oauth2/jwks}") String machineJwkSetUri,
+            @Value("${fixforward.oauth2.resource-server.issuer:http://localhost:8081}") String machineIssuer,
+            @Value("${fixforward.oauth2.resource-server.audience:fixforward-internal-services}") String machineAudience) {
+        return createDecoder(jwtSecretKey, oauth2Enabled, identityJwkSetUri, identityIssuer,
+                identityAudience, machineJwkSetUri, machineIssuer, machineAudience);
     }
 
     JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey, boolean oauth2Enabled, String jwkSetUri,
             String issuer, String machineAudience) {
         return createDecoder(jwtSecretKey, oauth2Enabled, jwkSetUri, issuer,
-                machineAudience, "fixforward-api");
+                "fixforward-api", jwkSetUri, issuer, machineAudience);
     }
 
     private JwtDecoder createDecoder(
-            SecretKey jwtSecretKey, boolean oauth2Enabled, String jwkSetUri,
-            String issuer, String machineAudience, String identityAudience) {
-        JwtDecoder customerDecoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+            SecretKey jwtSecretKey,
+            boolean oauth2Enabled,
+            String identityJwkSetUri,
+            String identityIssuer,
+            String identityAudience,
+            String machineJwkSetUri,
+            String machineIssuer,
+            String machineAudience) {
+        JwtDecoder legacyDecoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256).build();
 
         JwtDecoder identityUserDecoder = null;
         JwtDecoder machineDecoder = null;
         if (oauth2Enabled) {
-            identityUserDecoder = rs256Decoder(jwkSetUri, issuer, identityAudience,
+            identityUserDecoder = rs256Decoder(identityJwkSetUri, identityIssuer, identityAudience,
                     "Identity user token audience is not accepted");
-            machineDecoder = rs256Decoder(jwkSetUri, issuer, machineAudience,
+            machineDecoder = rs256Decoder(machineJwkSetUri, machineIssuer, machineAudience,
                     "Internal service token audience is not accepted");
         }
         JwtDecoder configuredIdentityUserDecoder = identityUserDecoder;
@@ -88,7 +97,7 @@ public class JwtConfig {
             }
 
             return switch (algorithm) {
-                case "HS256" -> customerDecoder.decode(token);
+                case "HS256" -> legacyDecoder.decode(token);
                 case "RS256" -> {
                     if (machineToken && configuredMachineDecoder != null) {
                         yield configuredMachineDecoder.decode(token);
