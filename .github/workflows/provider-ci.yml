@@ -190,6 +190,14 @@ jobs:
             docker logs $env:PROVIDER_APP_CONTAINER
             throw "Provider Service did not report healthy."
           }
+      - name: Verify Provider Service runs as non-root
+        shell: powershell
+        run: |
+          $uid = docker exec $env:PROVIDER_CONTAINER id -u
+          if ($LASTEXITCODE -ne 0 -or $uid.Trim() -ne '10001') {
+            throw "Provider Service must run as non-root uid 10001; actual uid was '$uid'."
+          }
+
       - name: Run Postman security smoke collection
         shell: powershell
         run: |
