@@ -45,7 +45,7 @@ public class SecurityConfig {
         List<GrantedAuthority> authorities = new ArrayList<>();
         boolean internalServiceToken = "RS256".equals(jwt.getHeaders().get("alg"))\n                && (jwt.getClaims().containsKey("client_id")\n                    || jwt.getClaims().containsKey("scope") || jwt.getClaims().containsKey("scp"));
 
-        // Provider/customer roles remain available only to the HS256 identity path.
+        // Identity user roles are trusted for HS256 and RS256 user tokens; machine tokens are identified by client claims.
         if (!internalServiceToken) {
             Object roles = jwt.getClaims().get("roles");
             if (roles instanceof Collection<?> roleValues) {
