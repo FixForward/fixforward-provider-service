@@ -41,9 +41,9 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
+    Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        boolean internalServiceToken = "RS256".equals(jwt.getHeaders().get("alg"));
+        boolean internalServiceToken = "RS256".equals(jwt.getHeaders().get("alg"))\n                && (jwt.getClaims().containsKey("client_id")\n                    || jwt.getClaims().containsKey("scope") || jwt.getClaims().containsKey("scp"));
 
         // Provider/customer roles remain available only to the HS256 identity path.
         if (!internalServiceToken) {
