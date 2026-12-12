@@ -104,6 +104,21 @@ class JwtConfigTest {
     }
 
     @Test
+    void decodesValidIdentityIssuedRs256ProviderUserToken() throws Exception {
+        Instant now = Instant.now();
+        String token = generateRs256IdentityUserToken(
+                rsaKey, ISSUER, "fixforward-api", now.minusSeconds(30), now.plusSeconds(300));
+
+        Jwt decoded = jwtDecoder.decode(token);
+
+        assertThat(decoded.getSubject()).isEqualTo("provider@example.com");
+        assertThat(decoded.getIssuer().toString()).isEqualTo(ISSUER);
+        assertThat(decoded.getAudience()).containsExactly("fixforward-api");
+        assertThat(decoded.getClaimAsStringList("roles")).containsExactly("ROLE_PROVIDER");
+        assertThat(decoded.getClaimAsString("userId")).isEqualTo(USER_ID.toString());
+    }
+
+    @Test
     void decodesValidIdentityIssuedRs256InternalToken() throws Exception {
         Instant now = Instant.now();
         String token = generateRs256Token(
@@ -212,6 +227,27 @@ class JwtConfigTest {
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims))
                 .getTokenValue();
+    }
+
+    private String generateRs256IdentityUserToken(
+            RSAKey signingKey,
+            String issuer,
+            String audience,
+            Instant issuedAt,
+            Instant expiresAt) throws JOSEException {
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .subject("provider@example.com")
+                .issuer(issuer)
+                .audience(audience)
+                .issueTime(Date.from(issuedAt))
+                .expirationTime(Date.from(expiresAt))
+                .claim("userId", USER_ID.toString())
+                .claim("roles", List.of("ROLE_PROVIDER"))
+                .build();
+        SignedJWT signedJwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);
+        signedJwt.sign(new RSASSASigner(signingKey.toPrivateKey()));
+        return signedJwt.serialize();
     }
 
     private String generateRs256Token(

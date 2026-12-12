@@ -21,19 +21,14 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        JwtAuthenticationConverter authenticationConverter =
-                new JwtAuthenticationConverter();
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(
-                this::extractAuthorities);
+        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(this::extractAuthorities);
 
-        http
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        http.csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/internal/v1/matching/**")
-                            .hasAuthority("SCOPE_matching.read")
+                        .requestMatchers("/internal/v1/**").denyAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter)));
@@ -41,11 +36,13 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
+    Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        boolean internalServiceToken = "RS256".equals(jwt.getHeaders().get("alg"));
+        boolean internalServiceToken = "RS256".equals(jwt.getHeaders().get("alg"))
+                && (jwt.getClaims().containsKey("client_id")
+                    || jwt.getClaims().containsKey("scope") || jwt.getClaims().containsKey("scp"));
 
-        // Provider/customer roles remain available only to the HS256 identity path.
+        // Identity user roles are trusted for HS256 and RS256 user tokens; machine tokens are identified by client claims.
         if (!internalServiceToken) {
             Object roles = jwt.getClaims().get("roles");
             if (roles instanceof Collection<?> roleValues) {
@@ -58,21 +55,18 @@ public class SecurityConfig {
             }
         }
 
-        // Internal scopes are trusted only on Identity-issued RS256 tokens.
+        // Internal scopes are trusted only on RS256 machine tokens carrying client_id or scope claims.
         if (internalServiceToken) {
             Object scopes = jwt.getClaims().get("scope");
-            if (scopes == null) {
-                scopes = jwt.getClaims().get("scp");
-            }
+            if (scopes == null) scopes = jwt.getClaims().get("scp");
             if (scopes instanceof String scopeString) {
                 for (String scope : scopeString.split("\\s+")) {
-                    if (!scope.isBlank()) {
-                        authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
-                    }
+                    if (!scope.isBlank()) authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
                 }
             } else if (scopes instanceof Collection<?> scopeValues) {
                 scopeValues.stream().filter(String.class::isInstance)
                         .map(String.class::cast)
+                        .filter(scope -> !scope.isBlank())
                         .map(scope -> new SimpleGrantedAuthority("SCOPE_" + scope))
                         .forEach(authorities::add);
             }

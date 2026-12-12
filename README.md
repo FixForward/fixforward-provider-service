@@ -103,3 +103,8 @@ Provider Service CI targets the FixForward self-hosted Windows x64 runner. The r
 
 
 The PostgreSQL-backed `ProviderSelfIdentityApiIntegrationTest` exercises the `GET /api/providers/me` HTTP/security contract: owner-to-profile-ID mapping, customer-role denial, unlinked-provider handling, and unauthenticated rejection. It also verifies that the self-identity response does not leak provider contact or address fields.
+
+
+## Identity RS256 user-token validation
+
+The resource server accepts legacy HS256 identity tokens and, when `OAUTH2_RESOURCE_SERVER_ENABLED=true`, Identity-issued RS256 user tokens with audience `fixforward-api` and RS256 machine tokens with audience `fixforward-internal-services`. These use separate audience validators. Identity user roles are read from the signed `roles` claim; machine scopes are read only from tokens carrying `client_id` or `scope/scp` claims. Configure `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`, `OAUTH2_AUDIENCE`, and `FIXFORWARD_JWT_SECRET` for the deployment environment. The existing `GET /api/providers/me` endpoint maps the authenticated account subject (email) to its provider profile ID.
