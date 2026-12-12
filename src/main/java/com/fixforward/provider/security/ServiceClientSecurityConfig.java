@@ -47,21 +47,14 @@ public class ServiceClientSecurityConfig {
         JwtAuthenticationConverter authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(jwt -> {
             Object scopes = jwt.getClaims().get("scope");
-            if (scopes == null) {
-                scopes = jwt.getClaims().get("scp");
-            }
-
+            if (scopes == null) scopes = jwt.getClaims().get("scp");
             Collection<GrantedAuthority> authorities = new ArrayList<>();
             if (scopes instanceof String scopeString) {
                 for (String scope : scopeString.split("\\s+")) {
-                    if (!scope.isBlank()) {
-                        authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
-                    }
+                    if (!scope.isBlank()) authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
                 }
             } else if (scopes instanceof Collection<?> scopeValues) {
-                scopeValues.stream()
-                        .filter(String.class::isInstance)
-                        .map(String.class::cast)
+                scopeValues.stream().filter(String.class::isInstance).map(String.class::cast)
                         .filter(scope -> !scope.isBlank())
                         .map(scope -> new SimpleGrantedAuthority("SCOPE_" + scope))
                         .forEach(authorities::add);
@@ -69,15 +62,15 @@ public class ServiceClientSecurityConfig {
             return authorities;
         });
 
-        http.securityMatcher("/internal/v1/matching/**")
+        http.securityMatcher("/internal/v1/matching/**", "/internal/v1/notifications/**")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/internal/v1/matching/**").hasAuthority("SCOPE_matching.read")
+                        .requestMatchers("/internal/v1/notifications/**").hasAuthority("SCOPE_notification.contact.read")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(authentication)));
-
         return http.build();
     }
 }
