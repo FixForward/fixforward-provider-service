@@ -50,10 +50,13 @@ public class ProviderMatchingQueryService {
             String city,
             String state,
             String postalCode,
-            Instant availableAt) {
-        if (productCategoryId == null || blank(city) || blank(state) || availableAt == null) {
+            Instant requestedAppointmentStart,
+            Instant requestedAppointmentEnd) {
+        if (productCategoryId == null || blank(city) || blank(state)
+                || requestedAppointmentStart == null || requestedAppointmentEnd == null
+                || !requestedAppointmentEnd.isAfter(requestedAppointmentStart)) {
             throw new IllegalArgumentException(
-                    "productCategoryId, city, state and availableAt are required.");
+                    "productCategoryId, city, state and a valid requested appointment window are required.");
         }
 
         return providerRepository.findAll().stream()
@@ -79,14 +82,15 @@ public class ProviderMatchingQueryService {
                                         area.getCity(), area.getState(), area.getPostalCode(), area.isActive()))
                                 .toList(),
                         technicianRepository.findAllByProvider_Id(provider.getId()).stream()
-                                .map(technician -> toTechnician(technician, availableAt))
+                                .map(technician -> toTechnician(
+                                        technician, requestedAppointmentStart, requestedAppointmentEnd))
                                 .toList(),
                         null))
                 .toList();
     }
 
     private MatchingProviderResponse.Technician toTechnician(
-            Technician technician, Instant availableAt) {
+            Technician technician, Instant requestedAppointmentStart, Instant requestedAppointmentEnd) {
         List<MatchingProviderResponse.Skill> skills =
                 skillRepository.findAllByTechnician_Id(technician.getId()).stream()
                         .map(skill -> new MatchingProviderResponse.Skill(
@@ -101,7 +105,8 @@ public class ProviderMatchingQueryService {
         boolean available = false;
         if (technician.isActive() && timezone != null && !timezone.isBlank()) {
             try {
-                available = isAvailable(technician.getId(), availableAt, ZoneId.of(timezone));
+                available = isAvailableForWindow(technician.getId(), requestedAppointmentStart,
+                        requestedAppointmentEnd, ZoneId.of(timezone));
             } catch (DateTimeException ignored) {
                 // Invalid persisted timezone data fails closed.
             }
@@ -109,13 +114,19 @@ public class ProviderMatchingQueryService {
 
         return new MatchingProviderResponse.Technician(
                 technician.getId(), technician.isActive(), skills, available,
-                availableAt, timezone);
+                requestedAppointmentStart, requestedAppointmentEnd, timezone);
     }
 
-    private boolean isAvailable(UUID technicianId, Instant instant, ZoneId zoneId) {
-        ZonedDateTime local = instant.atZone(zoneId);
-        LocalDate date = local.toLocalDate();
-        LocalTime time = local.toLocalTime();
+    private boolean isAvailableForWindow(
+            UUID technicianId, Instant start, Instant end, ZoneId zoneId) {
+        ZonedDateTime localStart = start.atZone(zoneId);
+        ZonedDateTime localEnd = end.atZone(zoneId);
+        if (!localStart.toLocalDate().equals(localEnd.toLocalDate())) return false;
+
+        LocalDate date = localStart.toLocalDate();
+        LocalTime startTime = localStart.toLocalTime();
+        LocalTime endTime = localEnd.toLocalTime();
+        if (!endTime.isAfter(startTime)) return false;
 
         TechnicianAvailabilityException exception = exceptionRepository
                 .findByTechnician_IdAndExceptionDate(technicianId, date)
@@ -127,8 +138,8 @@ public class ProviderMatchingQueryService {
             if (exception.getExceptionType() == AvailabilityExceptionType.CUSTOM_HOURS) {
                 return intervalRepository.findAllByAvailabilityException_Id(exception.getId())
                         .stream().anyMatch(interval ->
-                                !time.isBefore(interval.getStartTime())
-                                && time.isBefore(interval.getEndTime()));
+                                !startTime.isBefore(interval.getStartTime())
+                                && !endTime.isAfter(interval.getEndTime()));
             }
         }
 
@@ -136,8 +147,8 @@ public class ProviderMatchingQueryService {
         return weeklyRepository.findAllByTechnician_IdAndDayOfWeek(
                         technicianId, isoDayOfWeek)
                 .stream().anyMatch(interval ->
-                        !time.isBefore(interval.getStartTime())
-                        && time.isBefore(interval.getEndTime()));
+                        !startTime.isBefore(interval.getStartTime())
+                                && !endTime.isAfter(interval.getEndTime()));
     }
 
     private boolean blank(String value) {

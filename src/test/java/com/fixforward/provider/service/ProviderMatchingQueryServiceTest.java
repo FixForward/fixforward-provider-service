@@ -34,7 +34,8 @@ class ProviderMatchingQueryServiceTest {
 
         assertTrue(service.findCandidates(
                 UUID.randomUUID(), "Hyderabad", "Telangana", null,
-                Instant.parse("2026-12-06T10:00:00Z")).isEmpty());
+                Instant.parse("2026-12-06T10:00:00Z"),
+                Instant.parse("2026-12-06T11:00:00Z")).isEmpty());
         verifyNoInteractions(categoryRepository, serviceAreaRepository,
                 technicianRepository, skillRepository, settingsRepository,
                 weeklyRepository, exceptionRepository, intervalRepository);
@@ -44,7 +45,8 @@ class ProviderMatchingQueryServiceTest {
     void rejectsIncompleteMatchingQuery() {
         assertThrows(IllegalArgumentException.class, () ->
                 service.findCandidates(null, "Hyderabad", "Telangana", null,
-                        Instant.parse("2026-12-06T10:00:00Z")));
+                        Instant.parse("2026-12-06T10:00:00Z"),
+                        Instant.parse("2026-12-06T11:00:00Z")));
         verifyNoInteractions(providerRepository);
     }
 }

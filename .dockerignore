@@ -1,8 +1,8 @@
 .git
-.gitignore
-.idea
-.vscode
-*.log
+.github
 .env
 .env.*
-application.properties.R2.13-*
+!.env.example
+target/
+node_modules/
+*.log
