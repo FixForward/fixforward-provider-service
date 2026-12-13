@@ -24,8 +24,10 @@ public class ProviderMatchingController {
             @RequestParam String city,
             @RequestParam String state,
             @RequestParam(required = false) String postalCode,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant availableAt) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant requestedAppointmentStart,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant requestedAppointmentEnd) {
         return matchingQueryService.findCandidates(
-                productCategoryId, city, state, postalCode, availableAt);
+                productCategoryId, city, state, postalCode,
+                requestedAppointmentStart, requestedAppointmentEnd);
     }
 }

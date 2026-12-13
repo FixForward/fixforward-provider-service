@@ -207,6 +207,14 @@ class ProviderMatchingLiveDataIntegrationTest {
     }
 
     @Test
+    void technicianMustBeAvailableForTheCompleteAppointmentWindow() throws Exception {
+        performMatchingRequest(matchingServiceToken("scope", "matching.read"),
+                AVAILABLE_AT, AVAILABLE_AT.plusSeconds(9_000))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].technicians[0].available").value(false));
+    }
+
+    @Test
     void acceptsMatchingReadScopeFromScpClaim() throws Exception {
         performMatchingRequest(matchingServiceToken("scp", "matching.read"))
                 .andExpect(status().isOk())
@@ -227,12 +235,18 @@ class ProviderMatchingLiveDataIntegrationTest {
 
     private org.springframework.test.web.servlet.ResultActions performMatchingRequest(String token)
             throws Exception {
+        return performMatchingRequest(token, AVAILABLE_AT, AVAILABLE_AT.plusSeconds(1800));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions performMatchingRequest(
+            String token, Instant requestedStart, Instant requestedEnd) throws Exception {
         return mockMvc.perform(get("/internal/v1/matching/providers")
                 .param("productCategoryId", categoryId.toString())
                 .param("city", "Hyderabad")
                 .param("state", "Telangana")
                 .param("postalCode", "500081")
-                .param("availableAt", AVAILABLE_AT.toString())
+                .param("requestedAppointmentStart", requestedStart.toString())
+                .param("requestedAppointmentEnd", requestedEnd.toString())
                 .header("Authorization", "Bearer " + token));
     }
 

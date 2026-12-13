@@ -76,15 +76,17 @@ class IdentityProviderAcceptanceTest {
 
         try {
             String token = requestIdentityToken();
-            Instant availableAt = LocalDate.now(ZoneOffset.UTC)
+            Instant requestedStart = LocalDate.now(ZoneOffset.UTC)
                     .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
                     .plusWeeks(1).atTime(10, 0).toInstant(ZoneOffset.UTC);
+            Instant requestedEnd = requestedStart.plusSeconds(1800);
             mockMvc.perform(get("/internal/v1/matching/providers")
                             .param("productCategoryId", categoryId.toString())
                             .param("city", "Hyderabad")
                             .param("state", "Telangana")
                             .param("postalCode", "500081")
-                            .param("availableAt", availableAt.toString())
+                            .param("requestedAppointmentStart", requestedStart.toString())
+                            .param("requestedAppointmentEnd", requestedEnd.toString())
                             .header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].providerId").value(providerId.toString()))

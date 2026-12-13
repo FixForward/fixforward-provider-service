@@ -22,7 +22,8 @@ public record MatchingProviderResponse(
             boolean active,
             List<Skill> skills,
             boolean available,
-            Instant availabilityCheckedAt,
+            Instant requestedAppointmentStart,
+            Instant requestedAppointmentEnd,
             String timezone) {}
     public record Feedback(Double averageRating, Integer reviewCount) {}
 }
